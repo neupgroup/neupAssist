@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { logApplicationError } from "@/app/server-logger";
-import { sendChat, type ChatMessage } from "@/services/chat";
+import { chatModes, sendChat, type ChatMessage, type ChatMode } from "@/services/chat";
 import { getBridgeEndpointAccountToken } from "@/services/request/auth";
 import { ensureAccount } from "@neup/shared/account/self";
 
@@ -15,10 +15,12 @@ export async function POST(request: Request) {
   let body: unknown;
   try { body = await request.json(); }
   catch { return NextResponse.json({ error: "Request body must be valid JSON." }, { status: 400 }); }
-  const input = body && typeof body === "object" ? body as { messages?: unknown; chatId?: unknown; retryPending?: unknown } : {};
+  const input = body && typeof body === "object" ? body as { messages?: unknown; chatId?: unknown; retryPending?: unknown; mode?: unknown; applicationIds?: unknown } : {};
   const isPendingRetry = input.retryPending === true;
   if (!isPendingRetry && (!Array.isArray(input.messages) || input.messages.length === 0 || input.messages.length > 100 || input.messages.some((message) => !message || typeof message !== "object" || !["user", "assistant"].includes((message as ChatMessage).role) || typeof (message as ChatMessage).content !== "string"))) return NextResponse.json({ error: "Send a conversation containing user and assistant messages." }, { status: 400 });
   if (input.chatId !== undefined && !isChatUuid(input.chatId)) return NextResponse.json({ error: "Chat ID must be a UUID." }, { status: 400 });
+  if (input.mode !== undefined && !chatModes.includes(input.mode as ChatMode)) return NextResponse.json({ error: "Choose a valid conversation mode." }, { status: 400 });
+  if (input.applicationIds !== undefined && (!Array.isArray(input.applicationIds) || input.applicationIds.some((id) => typeof id !== "string" || !isChatUuid(id)))) return NextResponse.json({ error: "Application selections must be UUIDs." }, { status: 400 });
   const encoder = new TextEncoder();
   const authAccountToken = await getBridgeEndpointAccountToken(request);
   if (!await ensureAccount(authAccountToken)) return NextResponse.json({ error: "Authentication is required." }, { status: 401 });
@@ -31,7 +33,7 @@ export async function POST(request: Request) {
           progressQueue.push(JSON.stringify({ type: "progress", progress }));
           const pending = progressQueue.splice(0);
           for (const event of pending) controller.enqueue(encoder.encode(`${event}\n`));
-        }, authAccountToken, (chatId) => emit({ type: "saved", chatId }), isPendingRetry);
+        }, authAccountToken, (chatId) => emit({ type: "saved", chatId }), isPendingRetry, (input.mode as ChatMode | undefined) ?? "free", (input.applicationIds as string[] | undefined) ?? []);
         if ("error" in result) emit({ type: "error", error: result.error, status: result.status, setupRequired: "setupRequired" in result });
         else emit({ type: "final", result });
       } catch (error) {

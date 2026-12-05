@@ -13,7 +13,7 @@ export const chatClientService = {
   get: (chatId: string) => serviceRequest("/bridge/api.v1/chats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chatId }) }),
   remove: (chatId: string) => serviceRequest(`/bridge/api.v1/chats?id=${encodeURIComponent(chatId)}`, { method: "DELETE" }),
   removeAll: () => serviceRequest("/bridge/api.v1/chats?all=true", { method: "DELETE" }),
-  send: (messages: Array<{ role: "user" | "assistant"; content: string }>, chatId?: string, retryPending = false) => serviceRequest("/bridge/api.v1/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages, chatId, retryPending }) }),
+  send: (messages: Array<{ role: "user" | "assistant"; content: string }>, chatId?: string, retryPending = false, mode?: string, applicationIds?: string[]) => serviceRequest("/bridge/api.v1/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages, chatId, retryPending, mode, applicationIds }) }),
 };
 
 export const keyClientService = {

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { logApplicationError } from "@/app/server-logger";
 import { ensureAccount } from "@neup/shared/account/self";
-import { createChat, deleteAllAccountChats, deleteChat, getChat, listChats } from "@/services/chat";
+import { chatModes, createChat, deleteAllAccountChats, deleteChat, getChat, listChats, type ChatMode } from "@/services/chat";
 import { getBridgeEndpointAccountToken } from "@/services/request/auth";
+import { prisma } from "@neup/core/database/prisma";
 
 export const runtime = "nodejs";
 
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
     let body: unknown = {};
     try { body = await request.json(); } catch { /* An empty request creates a default titled chat. */ }
     if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Request body must be a JSON object." }, { status: 400 });
-    const input = body as { title?: unknown; chatId?: unknown };
+    const input = body as { title?: unknown; chatId?: unknown; mode?: unknown; applicationIds?: unknown };
     const account = await ensureAccount(await getBridgeEndpointAccountToken(request));
     if (!account) return NextResponse.json({ error: "Authentication is required." }, { status: 401 });
 
@@ -48,7 +49,16 @@ export async function POST(request: Request) {
 
     const title = input.title;
     if (title !== undefined && typeof title !== "string") return NextResponse.json({ error: "Title must be a string." }, { status: 400 });
-    return NextResponse.json(await createChat(account?.id, title as string | undefined), { status: 201 });
+    const mode = input.mode === undefined ? "free" : input.mode;
+    if (!chatModes.includes(mode as ChatMode)) return NextResponse.json({ error: "Choose a valid conversation mode." }, { status: 400 });
+    if (input.applicationIds !== undefined && (!Array.isArray(input.applicationIds) || input.applicationIds.some((id) => !isChatUuid(id)))) return NextResponse.json({ error: "Application selections must be UUIDs." }, { status: 400 });
+    const applicationIds = [...new Set((input.applicationIds as string[] | undefined) ?? [])];
+    if ((mode === "closedInOneApp" && applicationIds.length !== 1) || (mode === "closedInMultiApp" && applicationIds.length < 1)) return NextResponse.json({ error: "Choose the required connected applications for this chat mode." }, { status: 400 });
+    if (applicationIds.length) {
+      const connected = await prisma.integration.findMany({ where: { account_id: account.id, status: "active", application_id: { in: [...new Set(applicationIds)] } }, select: { application_id: true }, distinct: ["application_id"] });
+      if (connected.length !== applicationIds.length) return NextResponse.json({ error: "One or more selected applications are not connected to this account." }, { status: 400 });
+    }
+    return NextResponse.json(await createChat(account.id, title as string | undefined, mode as ChatMode, applicationIds), { status: 201 });
   } catch (error) {
     await logApplicationError(error, "POST /api/chats");
     return NextResponse.json({ error: "Could not create chat." }, { status: 503 });

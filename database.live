@@ -31,7 +31,13 @@ Fields:
 > title: string;
 > account_id: string, nullable, references accounts.id;
 > status: enum(served, toserve, paused, completed), default: toserve;
+> mode: enum(free, freeWithoutApp, closedInOneApp, closedInMultiApp), default: free;
 > lastUpdated: timestamp, automatically updated;
+
+Table: chat_applications, Model: ChatApplication
+Fields:
+> chat_id: uuid, references chats.id;
+> application_id: uuid, references applications.id;
 
 Table: messages, Model: Message
 Fields:

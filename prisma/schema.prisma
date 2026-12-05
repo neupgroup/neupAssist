@@ -14,6 +14,13 @@ enum ChatStatus {
   completed
 }
 
+enum ChatMode {
+  free
+  freeWithoutApp
+  closedInOneApp
+  closedInMultiApp
+}
+
 enum MessageType {
   intelligenceReply
   userSent
@@ -68,10 +75,23 @@ model Chat {
   account_id  String?
   account     Account?     @relation(fields: [account_id], references: [id], onDelete: SetNull)
   status      ChatStatus   @default(toserve)
+  mode        ChatMode     @default(free)
   lastUpdated DateTime     @updatedAt @db.Timestamp(3)
   messages    Message[]
+  applications ChatApplication[]
 
   @@map("chats")
+}
+
+model ChatApplication {
+  chat_id        String      @db.Uuid
+  chat           Chat        @relation(fields: [chat_id], references: [id], onDelete: Cascade)
+  application_id String      @db.Uuid
+  application    Application @relation(fields: [application_id], references: [id], onDelete: Cascade)
+
+  @@id([chat_id, application_id])
+  @@index([application_id])
+  @@map("chat_applications")
 }
 
 model Message {
@@ -100,6 +120,7 @@ model Application {
   displayImage  String?
   coverImage    String?
   integrations  Integration[]
+  chatSelections ChatApplication[]
   callerLogs    CallerLog[]
 
   @@map("applications")

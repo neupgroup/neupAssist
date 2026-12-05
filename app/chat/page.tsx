@@ -14,6 +14,7 @@ type ToolFormatHint = { name: string; format: string; guidelines: string };
 type Message = { role: "user" | "assistant"; text: string; toolFormats?: ToolFormatHint[] };
 type RequestProgress = { type: "personalizing" } | { type: "connecting" | "communicating"; app: string; logo: string | null };
 type ChatApp = { id: string; name: string; logo: string | null };
+type ChatMode = "free" | "freeWithoutApp" | "closedInOneApp" | "closedInMultiApp";
 type MentionSpan = { start: number; end: number; appId: string };
 
 /** Finds the app query currently being typed at the text cursor. */
@@ -62,7 +63,7 @@ function renderUserMessage(text: string, apps: ChatApp[]): ReactNode[] {
   return nodes;
 }
 
-function ChatConversationPage({ initialChatId, initialMessages, initialStatus, initialApps }: { initialChatId?: string; initialMessages?: Message[]; initialStatus?: string; initialApps?: ChatApp[] } = {}) {
+function ChatConversationPage({ initialChatId, initialMessages, initialStatus, initialApps, initialMode, initialApplicationIds }: { initialChatId?: string; initialMessages?: Message[]; initialStatus?: string; initialApps?: ChatApp[]; initialMode?: ChatMode; initialApplicationIds?: string[] } = {}) {
   const searchParams = useSearchParams();
   const requestedChatId = initialChatId ? String(initialChatId) : searchParams.get("chatId");
   const [messages, setMessages] = useState<Message[]>(initialMessages ?? []);
@@ -70,6 +71,8 @@ function ChatConversationPage({ initialChatId, initialMessages, initialStatus, i
   const [retryPendingOnOpen, setRetryPendingOnOpen] = useState(initialStatus === "toserve");
   const [draft, setDraft] = useState("");
   const [apps, setApps] = useState<ChatApp[]>(initialApps ?? []);
+  const [chatMode, setChatMode] = useState<ChatMode>(initialMode ?? "free");
+  const [selectedApplicationIds, setSelectedApplicationIds] = useState<string[]>(initialApplicationIds ?? []);
   const [draftMentions, setDraftMentions] = useState<MentionSpan[]>([]);
   const [activeAppQuery, setActiveAppQuery] = useState<{ start: number; end: number; query: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -98,6 +101,8 @@ function ChatConversationPage({ initialChatId, initialMessages, initialStatus, i
       setMessages(initialMessages);
       setChatId(initialChatId ?? null);
       setRetryPendingOnOpen(initialStatus === "toserve");
+      setChatMode(initialMode ?? "free");
+      setSelectedApplicationIds(initialApplicationIds ?? []);
       return;
     }
     setMessages([]);
@@ -112,12 +117,14 @@ function ChatConversationPage({ initialChatId, initialMessages, initialStatus, i
         setChatId(result.id);
         setMessages(result.messages);
         setRetryPendingOnOpen(result.status === "toserve");
+        setChatMode(result.mode ?? "free");
+        setSelectedApplicationIds(result.applicationIds ?? []);
       }
     }).catch((loadError) => {
       if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Could not load saved chat.");
     });
     return () => { cancelled = true; };
-  }, [requestedChatId, initialChatId, initialMessages, initialStatus]);
+  }, [requestedChatId, initialChatId, initialMessages, initialStatus, initialMode, initialApplicationIds]);
 
   useEffect(() => {
     if (!retryPendingOnOpen || !chatId || sending) return;
@@ -185,7 +192,7 @@ function ChatConversationPage({ initialChatId, initialMessages, initialStatus, i
     setSetupRequired(false);
     if (inputRef.current) inputRef.current.style.height = "auto";
     try {
-      const response = await chatClientService.send(conversation.map(({ role, text: messageContent }) => ({ role, content: messageContent })), chatId ?? undefined);
+      const response = await chatClientService.send(conversation.map(({ role, text: messageContent }) => ({ role, content: messageContent })), chatId ?? undefined, false, chatMode, selectedApplicationIds);
       const reader = response.body?.getReader();
       if (!reader) throw new Error("Nia couldn’t complete that request.");
       const decoder = new TextDecoder();
@@ -254,12 +261,22 @@ function ChatConversationPage({ initialChatId, initialMessages, initialStatus, i
   }
 
   const matchingApps = activeAppQuery
-    ? apps.filter((app) => app.name.toLocaleLowerCase().includes(activeAppQuery.query.toLocaleLowerCase()))
+    ? apps.filter((app) => (chatMode === "closedInOneApp" || chatMode === "closedInMultiApp" ? selectedApplicationIds.includes(app.id) : true) && app.name.toLocaleLowerCase().includes(activeAppQuery.query.toLocaleLowerCase()))
     : [];
+  const appModeNeedsSelection = chatMode === "closedInOneApp" || chatMode === "closedInMultiApp";
+  const modeSelectionInvalid = (chatMode === "closedInOneApp" && selectedApplicationIds.length !== 1) || (chatMode === "closedInMultiApp" && selectedApplicationIds.length < 1);
 
   return <section className="relative -mx-6 -mt-6 flex min-h-[calc(100dvh-4rem)] flex-col bg-white md:-mx-10 md:-mt-10">
     <div className="flex flex-1 flex-col">
       {messages.length === 0 ? <div className="mx-auto my-auto w-[min(calc(100%-40px),620px)] py-[30px] pb-12 text-center max-[600px]:w-[min(calc(100%-32px),500px)] max-[600px]:py-6 max-[600px]:pb-8">
+        <div className="mx-auto mb-6 max-w-[460px] rounded-xl border border-border bg-card p-4 text-left">
+          <label className="mb-2 block text-sm font-semibold text-foreground" htmlFor="chat-mode">Conversation mode</label>
+          <select id="chat-mode" value={chatMode} onChange={(event) => { const nextMode = event.target.value as ChatMode; setChatMode(nextMode); if (nextMode === "closedInOneApp") setSelectedApplicationIds((current) => current.slice(0, 1)); if (nextMode === "free" || nextMode === "freeWithoutApp") setSelectedApplicationIds([]); }} className="h-10 w-full rounded-lg border border-border bg-white px-3 text-sm text-foreground">
+            <option value="free">Free — agent and connected apps</option><option value="freeWithoutApp">Free without apps — agent only</option><option value="closedInOneApp">Closed — one app only</option><option value="closedInMultiApp">Closed — selected apps only</option>
+          </select>
+          {appModeNeedsSelection && <fieldset className="mt-3"><legend className="mb-2 text-sm font-medium text-foreground">Choose {chatMode === "closedInOneApp" ? "one application" : "applications"}</legend><div className="grid max-h-36 gap-2 overflow-auto">{apps.map((app) => <label key={app.id} className="flex items-center gap-2 text-sm text-foreground"><input type={chatMode === "closedInOneApp" ? "radio" : "checkbox"} name="chat-app-selection" checked={selectedApplicationIds.includes(app.id)} onChange={(event) => setSelectedApplicationIds((current) => chatMode === "closedInOneApp" ? (event.target.checked ? [app.id] : []) : event.target.checked ? [...new Set([...current, app.id])] : current.filter((id) => id !== app.id))} />{app.logo && <img src={app.logo} alt="" className="h-5 w-5 rounded object-cover" />}{app.name}</label>)}{apps.length === 0 && <p className="m-0 text-sm text-muted-foreground">No connected applications are available.</p>}</div></fieldset>}
+          {modeSelectionInvalid && <p className="mb-0 mt-2 text-xs text-danger">{chatMode === "closedInOneApp" ? "Select exactly one connected application." : "Select at least one connected application."}</p>}
+        </div>
         <h1 className="m-0 text-[clamp(35px,4vw,47px)] font-medium leading-[1.13] tracking-[-.055em] text-foreground">What can I help you<br className="hidden sm:block" /> with today?</h1><p className="mx-auto mt-[15px] max-w-[460px] text-base leading-[1.7] text-muted-foreground max-[600px]:max-w-[330px] max-[600px]:text-[15px]">Ask anything, think something through, or get a little help with your day.</p>
         <div className="mt-[35px] grid grid-cols-2 gap-[10px] text-left max-[600px]:mt-[25px] max-[600px]:gap-[7px]">
           <button className="group flex min-h-[68px] cursor-pointer items-center gap-[11px] rounded-xl border border-border bg-card px-[13px] py-[11px] text-left transition hover:-translate-y-px hover:border-primary-300 hover:shadow-md max-[600px]:min-h-16 max-[600px]:gap-2 max-[600px]:p-[9px]" onClick={() => setDraft("Help me plan a focused week")}><span className="grid h-[33px] w-[33px] shrink-0 place-items-center rounded-[10px] bg-success/10 text-success"><Icon name="calendar" size={17} /></span><span className="grid min-w-0 gap-1"><strong className="text-sm font-semibold text-card-foreground max-[600px]:text-[13px]">Plan my week</strong><small className="overflow-hidden text-ellipsis whitespace-nowrap text-[13px] text-muted-foreground max-[600px]:text-xs">Make room for what matters</small></span><span className="ml-auto text-sm text-muted-foreground max-[600px]:hidden"><Icon name="arrow" size={16} /></span></button>
@@ -281,22 +298,22 @@ function ChatConversationPage({ initialChatId, initialMessages, initialStatus, i
       {activeAppQuery && <div className="absolute bottom-[calc(100%+8px)] left-0 right-0 z-[5] max-h-[260px] overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-xl" role="listbox" aria-label="Connected apps">{matchingApps.length ? matchingApps.map((app) => <button key={app.id} type="button" role="option" aria-selected="false" className="flex min-h-[42px] w-full cursor-pointer items-center gap-[10px] rounded-lg bg-transparent px-[10px] py-2 text-left text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none" onMouseDown={(event) => event.preventDefault()} onClick={() => selectMentionedApp(app)}>{app.logo ? <img className="h-[23px] w-[23px] rounded-md object-cover" src={app.logo} alt="" /> : <Icon name="code" size={16} />}<span>@{app.name}</span></button>) : <div className="px-[10px] py-3 text-[13px] text-muted-foreground">No matching connected apps.</div>}</div>}
       <div className="flex min-w-0 items-end gap-1">
         <Button type="button" variant="plain" size="icon" className="!h-[31px] !w-[31px] !shrink-0" aria-label="Attach a file"><Icon name="paperclip" size={17} /></Button>
-        <TextareaInput ref={inputRef} autoGrow value={draft} onChange={(event) => { const nextDraft = event.target.value; setDraftMentions((current) => updateMentionSpans(current, draft, nextDraft)); setDraft(nextDraft); setActiveAppQuery(findActiveAppQuery(nextDraft, event.target.selectionStart)); event.target.style.height = "auto"; event.target.style.height = `${Math.min(event.target.scrollHeight, 180)}px`; }} onClick={(event) => setActiveAppQuery(findActiveAppQuery(event.currentTarget.value, event.currentTarget.selectionStart))} onKeyUp={(event) => setActiveAppQuery(findActiveAppQuery(event.currentTarget.value, event.currentTarget.selectionStart))} onKeyDown={(event) => { if (event.key === "Escape") setActiveAppQuery(null); if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Message Nia…" aria-label="Message Nia" rows={1} className="block min-h-[39px] max-h-[180px] min-w-0 flex-1 resize-none overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden px-[7px] py-2 text-[15px] leading-[1.55] text-foreground placeholder:text-muted-foreground" />
+      <TextareaInput ref={inputRef} autoGrow value={draft} onChange={(event) => { const nextDraft = event.target.value; setDraftMentions((current) => updateMentionSpans(current, draft, nextDraft)); setDraft(nextDraft); setActiveAppQuery(chatMode === "freeWithoutApp" ? null : findActiveAppQuery(nextDraft, event.target.selectionStart)); event.target.style.height = "auto"; event.target.style.height = `${Math.min(event.target.scrollHeight, 180)}px`; }} onClick={(event) => setActiveAppQuery(chatMode === "freeWithoutApp" ? null : findActiveAppQuery(event.currentTarget.value, event.currentTarget.selectionStart))} onKeyUp={(event) => setActiveAppQuery(chatMode === "freeWithoutApp" ? null : findActiveAppQuery(event.currentTarget.value, event.currentTarget.selectionStart))} onKeyDown={(event) => { if (event.key === "Escape") setActiveAppQuery(null); if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Message Nia…" aria-label="Message Nia" rows={1} className="block min-h-[39px] max-h-[180px] min-w-0 flex-1 resize-none overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden px-[7px] py-2 text-[15px] leading-[1.55] text-foreground placeholder:text-muted-foreground" />
         <Button type="button" variant="plain" size="icon" className="!h-[31px] !w-[31px] !shrink-0" aria-label="Open voice assistant" onClick={() => window.location.assign(withAppBasePath(chatId ? `/chat/${chatId}?mode=voice` : "/chat?mode=voice"))}><Icon name="voice" size={17} /></Button>
-        <Button type="submit" variant="solid" size="icon" className="!h-[31px] !w-[31px] !shrink-0 !rounded-[9px] !bg-primary" aria-label="Send message" disabled={!draft.trim() || sending}><Icon name="send" size={17} /></Button>
+        <Button type="submit" variant="solid" size="icon" className="!h-[31px] !w-[31px] !shrink-0 !rounded-[9px] !bg-primary" aria-label="Send message" disabled={!draft.trim() || sending || (messages.length === 0 && modeSelectionInvalid)}><Icon name="send" size={17} /></Button>
       </div>
     </form><p className="mb-0 mt-2 text-center text-[13px] text-muted-foreground">Nia can make mistakes. Check important info.</p></div>
   </section>;
 }
 
 /** Selects voice mode or the regular chat view from the current chat URL. */
-function ChatPageContent({ initialChatId, initialMessages, initialStatus, initialApps }: { initialChatId?: string; initialMessages?: Message[]; initialStatus?: string; initialApps?: ChatApp[] } = {}) {
+function ChatPageContent({ initialChatId, initialMessages, initialStatus, initialApps, initialMode, initialApplicationIds }: { initialChatId?: string; initialMessages?: Message[]; initialStatus?: string; initialApps?: ChatApp[]; initialMode?: ChatMode; initialApplicationIds?: string[] } = {}) {
   const searchParams = useSearchParams();
   if (searchParams.get("mode") === "voice") return <VoiceAssistant initialChatId={initialChatId} />;
-  return <ChatConversationPage initialChatId={initialChatId} initialMessages={initialMessages} initialStatus={initialStatus} initialApps={initialApps} />;
+  return <ChatConversationPage initialChatId={initialChatId} initialMessages={initialMessages} initialStatus={initialStatus} initialApps={initialApps} initialMode={initialMode} initialApplicationIds={initialApplicationIds} />;
 }
 
 /** Wraps search parameter consumers so static prerendering can suspend safely. */
-export default function ChatPage(props: { initialChatId?: string; initialMessages?: Message[]; initialStatus?: string; initialApps?: ChatApp[] } = {}) {
+export default function ChatPage(props: { initialChatId?: string; initialMessages?: Message[]; initialStatus?: string; initialApps?: ChatApp[]; initialMode?: ChatMode; initialApplicationIds?: string[] } = {}) {
   return <Suspense fallback={<section className="flex min-h-0 flex-1 flex-col" aria-busy="true" />}><ChatPageContent {...props} /></Suspense>;
 }
