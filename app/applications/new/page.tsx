@@ -37,7 +37,7 @@ export default function NewApplicationPage() {
           <label className="my-[17px] grid gap-[7px] text-[13px] font-medium text-muted-foreground [&>div]:max-w-[440px] [&_input]:h-10 [&_input]:rounded-lg [&_input]:border-border [&_input]:bg-card [&_input]:text-sm [&_input]:text-foreground [&_input:read-only]:bg-background [&_input:read-only]:text-muted-foreground [&_small]:ml-1 [&_small]:text-xs [&_small]:font-normal [&_small]:text-muted-foreground"><span>More details <small>Optional</small></span><Textarea name="moreDetails" placeholder="Additional setup or usage details" /></label>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0ec] pt-4">
             <span className="text-xs text-[#89928b]">Endpoint data is stored as JSONB.</span>
-            <div className="flex gap-2"><Button type="button" variant="outlined" onClick={() => window.location.assign(withAppBasePath("/applications"))}>Cancel</Button><Button type="submit" variant="solid" disabled={pending}>{pending ? "Saving…" : <><Icon name="check" size={15} /> Save application</>}</Button></div>
+            <div className="flex gap-2"><Button htmlType="button" type="outlined" onClick={() => window.location.assign(withAppBasePath("/applications"))}>Cancel</Button><Button htmlType="submit" type="solid" disabled={pending}>{pending ? "Saving…" : <><Icon name="check" size={15} /> Save application</>}</Button></div>
           </div>
         </form>
       </div>

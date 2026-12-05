@@ -113,7 +113,7 @@ export default function ApiKeysPage() {
           <p className="mt-1 text-sm text-muted-foreground">Copy this key now. For your security, the full value is only shown once.</p>
           <div className="mt-3 flex items-center gap-2 rounded-lg border border-border bg-card p-2 max-sm:items-stretch max-sm:flex-col">
             <code className="min-w-0 flex-1 break-all px-2 py-1 text-sm text-foreground">{createdKey.key}</code>
-            <Button type="button" variant="outlined" className="shrink-0" onClick={() => void copyCreatedKey()}><Icon name={copied ? "check" : "copy"} size={15} />{copied ? "Copied" : "Copy key"}</Button>
+            <Button htmlType="button" type="outlined" className="shrink-0" onClick={() => void copyCreatedKey()}><Icon name={copied ? "check" : "copy"} size={15} />{copied ? "Copied" : "Copy key"}</Button>
           </div>
         </section>}
 
@@ -130,7 +130,7 @@ export default function ApiKeysPage() {
                   <option value={30}>30 days</option><option value={90}>90 days</option><option value={365}>1 year</option>
                 </select>
               </label>
-              <Button type="submit" variant="solid" disabled={creating}>{creating ? "Generating…" : <><Icon name="plus" size={16} /> Generate API key</>}</Button>
+              <Button htmlType="submit" type="solid" disabled={creating}>{creating ? "Generating…" : <><Icon name="plus" size={16} /> Generate API key</>}</Button>
             </div>
           </div>
         </form>
@@ -149,7 +149,7 @@ export default function ApiKeysPage() {
                   <code className="block truncate text-sm text-foreground">{key.keyPreview}</code>
                   <p className="mb-0 mt-1 text-xs text-muted-foreground">{expired ? "Expired" : "Expires"} {new Date(key.expired_on).toLocaleDateString()} · Created {new Date(key.added_on).toLocaleDateString()}</p>
                 </div>
-                <Button type="button" variant="plain" className="shrink-0 text-danger hover:bg-danger/10" disabled={revokingId === key.id} onClick={() => void revokeKey(key.id)}><Icon name="trash" size={15} />{revokingId === key.id ? "Revoking…" : "Revoke"}</Button>
+                <Button htmlType="button" type="ghost" className="shrink-0 text-danger hover:bg-danger/10" disabled={revokingId === key.id} onClick={() => void revokeKey(key.id)}><Icon name="trash" size={15} />{revokingId === key.id ? "Revoking…" : "Revoke"}</Button>
               </li>;
             })}
           </ul> : <p className="mb-0 mt-4 rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">No API keys yet. Generate one to start using the Responses API.</p>}

@@ -90,7 +90,7 @@ export default function ManageKeyPage() {
             </dl>
             <div className="mt-[18px] flex items-center justify-between gap-3">
               <Link href="/settings/keys" className="inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-border px-[10px] text-[13px] font-medium text-primary hover:border-primary-300 hover:bg-muted">Back to keys</Link>
-              <Button type="button" variant="outlined" className="text-danger" disabled={removing} onClick={() => void removeKey()}>{removing ? "Removing…" : "Remove key"}</Button>
+              <Button htmlType="button" type="outlined" className="text-danger" disabled={removing} onClick={() => void removeKey()}>{removing ? "Removing…" : "Remove key"}</Button>
             </div>
           </> : <>
             <p className="mb-[11px] rounded-lg border border-danger/20 bg-danger/5 px-[11px] py-[9px] text-[13px] text-danger" role="alert">{message || "This saved key could not be found."}</p>
