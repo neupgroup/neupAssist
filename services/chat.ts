@@ -29,9 +29,11 @@ export async function listChats(accountId: string | undefined, limit = 10, offse
 export async function createChat(accountId: string | undefined, title = "New chat", mode: ChatMode = "free", applicationIds: string[] = []) {
   await logServiceRun("chat.create");
   const selectedApplicationIds = [...new Set(applicationIds)];
+  if ((mode === "free" || mode === "freeWithoutApp") && selectedApplicationIds.length > 0) throw new Error("Application selections are only supported in closed chat modes.");
   if (mode === "closedInOneApp" && selectedApplicationIds.length !== 1) throw new Error("Choose exactly one connected application for this chat mode.");
   if (mode === "closedInMultiApp" && selectedApplicationIds.length < 1) throw new Error("Choose at least one connected application for this chat mode.");
-  return prisma.chat.create({ data: { title: title.trim().slice(0, 120) || "New chat", account_id: accountId ?? null, mode, applications: { create: selectedApplicationIds.map((application_id) => ({ application_id })) } }, select: { id: true, title: true, mode: true } });
+  const chat = await prisma.chat.create({ data: { title: title.trim().slice(0, 120) || "New chat", account_id: accountId ?? null, mode, applications: { create: selectedApplicationIds.map((application_id) => ({ application_id })) } }, select: { id: true, title: true, mode: true, applications: { select: { application_id: true } } } });
+  return { id: chat.id, title: chat.title, mode: chat.mode, applicationIds: chat.applications.map(({ application_id }) => application_id) };
 }
 
 /** Loads a page of messages in chronological order for one account-owned chat. */
@@ -271,6 +273,7 @@ export async function sendChat(messages: ChatMessage[], requestedChatId?: string
     }
   } catch { /* Keep chat available if account synchronization or legacy chat linking fails. */ }
   const selectedApplicationIds = [...new Set(requestedApplicationIds)];
+  if (!retryPending && (requestedMode === "free" || requestedMode === "freeWithoutApp") && selectedApplicationIds.length > 0) return { error: "Application selections are only supported in closed chat modes.", status: 400 } as const;
   if (requestedMode === "closedInOneApp" && selectedApplicationIds.length !== 1) return { error: "Choose exactly one connected application for this chat mode.", status: 400 } as const;
   if (requestedMode === "closedInMultiApp" && selectedApplicationIds.length < 1) return { error: "Choose at least one connected application for this chat mode.", status: 400 } as const;
   if (!retryPending && requestedChatId === undefined && selectedApplicationIds.length) {

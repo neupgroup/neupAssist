@@ -53,6 +53,7 @@ export async function POST(request: Request) {
     if (!chatModes.includes(mode as ChatMode)) return NextResponse.json({ error: "Choose a valid conversation mode." }, { status: 400 });
     if (input.applicationIds !== undefined && (!Array.isArray(input.applicationIds) || input.applicationIds.some((id) => !isChatUuid(id)))) return NextResponse.json({ error: "Application selections must be UUIDs." }, { status: 400 });
     const applicationIds = [...new Set((input.applicationIds as string[] | undefined) ?? [])];
+    if ((mode === "free" || mode === "freeWithoutApp") && applicationIds.length > 0) return NextResponse.json({ error: "Application selections are only supported in closed chat modes." }, { status: 400 });
     if ((mode === "closedInOneApp" && applicationIds.length !== 1) || (mode === "closedInMultiApp" && applicationIds.length < 1)) return NextResponse.json({ error: "Choose the required connected applications for this chat mode." }, { status: 400 });
     if (applicationIds.length) {
       const connected = await prisma.integration.findMany({ where: { account_id: account.id, status: "active", application_id: { in: [...new Set(applicationIds)] } }, select: { application_id: true }, distinct: ["application_id"] });
