@@ -3,6 +3,7 @@ import { prisma } from "@neup/core/database/prisma";
 import { getCookie } from "@neup/core/helpers/cookie";
 import { ensureAccount } from "@neup/shared/account/self";
 import { getPublicAccountToken } from "@/services/request/auth";
+import { CardGroup, CardGroupItem } from "@/components/ui/card-group";
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +61,8 @@ export default async function ManageAccountsPage() {
           <p className="mt-2 text-[15px] text-muted-foreground">Review account records synchronized with NeupID and their saved chat totals.</p>
         </div>
 
-        <section className="rounded-xl border border-border bg-card p-[18px] min-w-0" aria-labelledby="accounts-table-title">
+        <CardGroup aria-label="Account records">
+        <CardGroupItem className="min-w-0 p-[18px]" aria-labelledby="accounts-table-title">
           <div className="flex items-start justify-between [&_h2]:mt-[7px] [&_h2]:text-base [&_h2]:font-semibold [&_h2]:tracking-[-.025em] [&_h2]:text-foreground">
             <div><h2 id="accounts-table-title">Accounts</h2></div>
             <span className="grid h-7 min-w-7 place-items-center rounded-lg bg-primary/10 text-[13px] font-semibold text-primary">{error ? "—" : total}</span>
@@ -88,7 +90,8 @@ export default async function ManageAccountsPage() {
               </table>
             </div>
           )}
-        </section>
+        </CardGroupItem>
+        </CardGroup>
       </div>
     </section>
   );

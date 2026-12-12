@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Outfit } from "next/font/google";
 import { ServerLayout } from "./layout.server";
+import BaseLayout from "@neup/components/layout/RootLayout";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -20,7 +21,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${outfit.variable} m-0 min-h-screen bg-white font-sans text-foreground`}><ServerLayout>{children}</ServerLayout></body>
+      <body className={`${outfit.variable} m-0 min-h-screen bg-background font-sans text-foreground`}><BaseLayout><ServerLayout>{children}</ServerLayout></BaseLayout></body>
     </html>
   );
 }

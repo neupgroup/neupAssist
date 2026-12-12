@@ -3,7 +3,7 @@
 import type { ComponentType, ReactNode } from "react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import HeaderSidebarV1 from "@neup/components/layout/headerSidebar.v1";
+import { HeaderAddSidebarFullScreenV1 } from "@neup/components/layout/header.addSidebar.fullScreen.v1";
 import type { SidebarLink, SidebarLinkGroup } from "@neup/components/layout/headerSidebar.v1";
 import { chatClientService } from "../services/client";
 import { Code2, MessageCircle, PenLine, Settings2 } from "lucide-react";
@@ -72,27 +72,37 @@ export function ClientLayout({ children, profile }: {
     };
   }, []);
 
-  const headerLinks = (
-    <Link key="nia-brand" href="/chat" className="inline-flex items-center gap-2 text-foreground">
+  const brand = (
+    <Link href="/chat" className="inline-flex items-center gap-2 text-foreground">
       <span className="grid h-8 w-8 place-items-center rounded-[9px] bg-primary text-primary-foreground"><MessageCircle className="h-4 w-4" /></span>
       <span className="text-xl font-semibold tracking-[-.055em]">nia<span className="text-primary-600">.</span></span>
     </Link>
   );
 
+  const navigation = (
+    <nav aria-label="Workspace" className="flex flex-col gap-3 py-4">
+      {createSidebarLinks(chats).map((group, groupIndex) => (
+        <div key={groupIndex} className="space-y-1">
+          {group.label && <p className="px-3 pt-3 text-xs font-semibold uppercase text-muted-foreground">{group.label}</p>}
+          {group.links.map(({ href, label, icon: Icon }) => (
+            <Link key={href} href={href} className="flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted">
+              {Icon && <Icon className="h-4 w-4 shrink-0" />}
+              <span className="min-w-0 truncate">{label}</span>
+            </Link>
+          ))}
+        </div>
+      ))}
+    </nav>
+  );
+
   return (
-    <div className="[&_nav]:gap-3 [&_nav>div>a:not(:first-child)]:mt-1">
-      <HeaderSidebarV1
-      sidebarlinks={createSidebarLinks(chats)}
-      pofileBarInfo={{
-        href: "/profile",
-        displayName: profile?.name ?? "Profile",
-        displayImage: profile?.image,
-        neupid: profile?.username ?? null,
-      }}
-      headerLinks={[headerLinks]}
+      <HeaderAddSidebarFullScreenV1
+        brand={brand}
+        navigation={navigation}
+        profileHref="/profile"
+        profile={{ displayName: profile?.name ?? "Profile", displayImage: profile?.image ?? null, neupId: profile?.username ?? null }}
       >
         {children}
-      </HeaderSidebarV1>
-    </div>
+      </HeaderAddSidebarFullScreenV1>
   );
 }

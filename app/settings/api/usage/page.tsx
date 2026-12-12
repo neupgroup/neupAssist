@@ -4,6 +4,7 @@ import { prisma } from "@neup/core/database/prisma";
 import { ensureAccount } from "@neup/shared/account/self";
 import { getPublicAccountToken } from "@/services/request/auth";
 import { Icon } from "@/app/ui-icon";
+import { CardGroup, CardGroupItem } from "@/components/ui/card-group";
 
 export const dynamic = "force-dynamic";
 
@@ -79,14 +80,14 @@ export default async function ApiUsagePage() {
 
         {usage.error ? <p className="mb-4 rounded-lg border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger" role="alert">Could not load API usage from the database.</p> : null}
 
-        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {summaries.map(({ label, value, icon }) => <article key={label} className="rounded-xl border border-border bg-card p-4">
+        <CardGroup className="mb-4 grid grid-cols-2 lg:grid-cols-4">
+          {summaries.map(({ label, value, icon }) => <CardGroupItem key={label} className="p-4">
             <div className="flex items-center gap-2 text-sm text-muted-foreground"><Icon name={icon} size={16} />{label}</div>
             <p className="mb-0 mt-3 text-2xl font-semibold tabular-nums text-foreground">{value}</p>
-          </article>)}
-        </div>
+          </CardGroupItem>)}
+        </CardGroup>
 
-        <section className="rounded-xl border border-border bg-card p-5" aria-labelledby="api-usage-history-title">
+        <CardGroup className="mt-4"><CardGroupItem className="p-5" aria-labelledby="api-usage-history-title">
           <div className="flex items-center justify-between gap-3">
             <h2 id="api-usage-history-title" className="m-0 text-base font-semibold text-foreground">Recent requests</h2>
             <span className="text-xs text-muted-foreground">Latest {usage.entries.length} of {usage.requests}</span>
@@ -103,7 +104,7 @@ export default async function ApiUsagePage() {
               </tr>)}</tbody>
             </table>
           </div> : <p className="mb-0 mt-4 rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">No API usage has been recorded yet.</p>}
-        </section>
+        </CardGroupItem></CardGroup>
       </div>
     </section>
   );

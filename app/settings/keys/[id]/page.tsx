@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@neup/components/ui/button";
 import { keyClientService } from "../../../../services/client";
 import { Icon } from "../../../ui-icon";
+import { CardGroupItem } from "@/components/ui/card-group";
 
 type SavedKey = {
   id: string;
@@ -77,7 +78,7 @@ export default function ManageKeyPage() {
           <p className="mt-2 text-[15px] text-muted-foreground">View the saved configuration for this provider credential.</p>
         </div>
 
-        <div className="max-w-[760px] rounded-xl border border-border bg-card p-[18px]">
+        <CardGroupItem className="max-w-[760px] p-[18px]">
           {loading ? <div className="flex min-h-[110px] items-center justify-center gap-[9px] rounded-lg border border-dashed border-border text-sm text-muted-foreground"><span className="h-[6px] w-[6px] rounded-full bg-muted-foreground/40" />Loading key details…</div> : key ? <>
             <div className="flex items-start justify-between [&_h2]:mt-[7px] [&_h2]:text-base [&_h2]:font-semibold [&_h2]:tracking-[-.025em] [&_h2]:text-foreground"><div><h2>{key.provider}</h2></div><span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-primary/10 text-primary"><Icon name="key" size={16} /></span></div>
             {message && <p className="mb-[11px] rounded-lg border border-danger/20 bg-danger/5 px-[11px] py-[9px] text-[13px] text-danger" role="alert">{message}</p>}
@@ -96,7 +97,7 @@ export default function ManageKeyPage() {
             <p className="mb-[11px] rounded-lg border border-danger/20 bg-danger/5 px-[11px] py-[9px] text-[13px] text-danger" role="alert">{message || "This saved key could not be found."}</p>
             <Link href="/settings/keys" className="inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-border px-[10px] text-[13px] font-medium text-primary hover:border-primary-300 hover:bg-muted">Back to keys</Link>
           </>}
-        </div>
+        </CardGroupItem>
         <p className="mt-[15px] flex items-center gap-2 border-t border-border pt-[13px] text-[13px] text-muted-foreground [&_svg]:shrink-0"><Icon name="help" size={16} /><span>Secret key values are never displayed after saving.</span></p>
       </div>
     </section>

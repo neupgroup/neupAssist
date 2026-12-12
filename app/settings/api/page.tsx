@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icon } from "../../ui-icon";
+import { CardGroup, CardGroupItem } from "@/components/ui/card-group";
 
 /** Explains how to call the Responses API and links to API key management. */
 export default function ApiSettingsPage() {
@@ -11,7 +12,8 @@ export default function ApiSettingsPage() {
           <p className="mt-2 text-[15px] text-muted-foreground">Send ordered system, developer, and user prompts to Nia through the Responses API.</p>
         </div>
 
-        <section className="mb-4 rounded-xl border border-border bg-card p-5" aria-labelledby="responses-api-title">
+        <CardGroup className="mb-4">
+        <CardGroupItem className="p-5" aria-labelledby="responses-api-title">
           <h2 id="responses-api-title" className="m-0 text-base font-semibold text-foreground">Send a request</h2>
           <p className="mb-0 mt-1 text-sm text-muted-foreground">Authenticate with an API key in the <code className="rounded bg-muted px-1.5 py-0.5 text-[13px]">x-token</code> header.</p>
           <pre className="mt-4 overflow-x-auto rounded-lg bg-muted p-4 text-xs leading-6 text-foreground"><code>{`POST ${process.env.NEXT_PUBLIC_APP_URL ?? "https://neupgroup.com/assist"}/bridge/api.v1/responses
@@ -40,20 +42,21 @@ Content-Type: application/json
   }
 }`}</code></pre>
           <p className="mb-0 mt-3 text-sm leading-6 text-muted-foreground">Set <code>failover</code> to <code>true</code> to try other configured models when a provider fails; it defaults to <code>false</code>. For streaming requests, failover happens only before output starts. Set <code>stream</code> to <code>true</code> to receive newline-delimited JSON events. Output events add text to <code>data.output</code>; the final event includes <code>data.done: true</code>.</p>
-        </section>
+        </CardGroupItem>
+        </CardGroup>
 
-        <div className="grid grid-cols-1 gap-3">
-          <Link href="/settings/api/keys" className="group flex min-h-[88px] items-center gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:bg-muted">
+        <CardGroup>
+          <CardGroupItem className="group flex min-h-[88px] items-center p-4 transition-colors hover:bg-muted"><Link href="/settings/api/keys" className="flex w-full items-center gap-3 text-foreground">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-primary/10 text-primary"><Icon name="key" size={18} /></span>
             <span className="min-w-0 flex-1"><strong className="block text-sm font-semibold text-foreground">API keys</strong><span className="mt-1 block text-sm text-muted-foreground">Create, view, and revoke keys for API requests.</span></span>
             <Icon name="arrow" size={15} className="shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-          </Link>
-          <Link href="/settings/api/usage" className="group flex min-h-[88px] items-center gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:bg-muted">
+          </Link></CardGroupItem>
+          <CardGroupItem className="group flex min-h-[88px] items-center p-4 transition-colors hover:bg-muted"><Link href="/settings/api/usage" className="flex w-full items-center gap-3 text-foreground">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-primary/10 text-primary"><Icon name="code" size={18} /></span>
             <span className="min-w-0 flex-1"><strong className="block text-sm font-semibold text-foreground">API usage</strong><span className="mt-1 block text-sm text-muted-foreground">Review token counts and recorded request costs.</span></span>
             <Icon name="arrow" size={15} className="shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-          </Link>
-        </div>
+          </Link></CardGroupItem>
+        </CardGroup>
       </div>
     </section>
   );

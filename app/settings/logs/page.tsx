@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@neup/core/database/prisma";
+import { CardGroup, CardGroupItem } from "@/components/ui/card-group";
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +68,7 @@ export default async function ManageLogsPage() {
           <p className="mt-2 text-[15px] text-muted-foreground">Inspect app discovery and tool call activity. Showing the latest 200 entries.</p>
         </div>
 
-        <section className="rounded-xl border border-border bg-card p-[18px] min-w-0" aria-labelledby="caller-logs-title">
+        <CardGroup><CardGroupItem className="min-w-0 p-[18px]" aria-labelledby="caller-logs-title">
           <div className="flex items-start justify-between [&_h2]:mt-[7px] [&_h2]:text-base [&_h2]:font-semibold [&_h2]:tracking-[-.025em] [&_h2]:text-foreground">
             <div><h2 id="caller-logs-title">Communication history</h2></div>
             <span className="grid h-7 min-w-7 place-items-center rounded-lg bg-primary/10 text-[13px] font-semibold text-primary">{error ? "—" : entries.length}</span>
@@ -94,7 +95,7 @@ export default async function ManageLogsPage() {
               </table>
             </div>
           )}
-        </section>
+        </CardGroupItem></CardGroup>
       </div>
     </section>
   );

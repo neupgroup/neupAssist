@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getCookie } from "@neup/core/helpers/cookie";
 import { ensureAccount } from "@neup/shared/account/self";
 import { getPublicAccountToken } from "@/services/request/auth";
+import { CardGroupItem } from "@/components/ui/card-group";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export async function ProfileContent() {
           <p className="mt-2 text-[15px] text-[#818b83]">Your profile information from NeupID.</p>
         </div>
 
-        <section className="overflow-hidden rounded-xl border border-[#e6ebe4] bg-white" aria-labelledby="profile-card-title">
+        <CardGroupItem className="overflow-hidden p-0" aria-labelledby="profile-card-title">
           <div className="flex items-center gap-5 border-b border-[#edf0ec] px-6 py-6 max-[600px]:gap-4 max-[600px]:px-4">
             {account.displayImage ? (
               <img src={account.displayImage} alt={`${account.displayName} profile`} className="h-28 w-28 shrink-0 rounded-full border border-[#e6ebe4] object-cover max-[600px]:h-20 max-[600px]:w-20" />
@@ -39,7 +40,7 @@ export async function ProfileContent() {
             <div><dt className="text-[12px] font-semibold uppercase tracking-[.08em] text-[#89938a]">Account type</dt><dd className="mt-1.5 capitalize text-[14px] text-[#465349]">{account.type}</dd></div>
             <div><dt className="text-[12px] font-semibold uppercase tracking-[.08em] text-[#89938a]">Account status</dt><dd className="mt-1.5 capitalize text-[14px] text-[#465349]">{account.status}</dd></div>
           </dl>
-        </section>
+        </CardGroupItem>
       </div>
     </section>
   );

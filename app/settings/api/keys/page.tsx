@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@neup/components/ui/button";
 import { apiTokenClientService } from "@/services/client";
 import { Icon } from "@/app/ui-icon";
+import { CardGroupItem } from "@/components/ui/card-group";
 
 type ApiKeyRecord = {
   id: string;
@@ -108,16 +109,16 @@ export default function ApiKeysPage() {
         {error && <p className="mb-4 rounded-lg border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger" role="alert">{error}</p>}
         {notice && <p className="mb-4 rounded-lg border border-success/20 bg-success/5 px-3 py-2 text-sm text-success" role="status">{notice}</p>}
 
-        {createdKey && <section className="mb-4 rounded-xl border border-success/30 bg-success/5 p-5" aria-labelledby="new-api-key-title">
+        {createdKey && <CardGroupItem className="mb-4 bg-success/5 p-5" aria-labelledby="new-api-key-title">
           <h2 id="new-api-key-title" className="m-0 text-base font-semibold text-foreground">Your new API key</h2>
           <p className="mt-1 text-sm text-muted-foreground">Copy this key now. For your security, the full value is only shown once.</p>
           <div className="mt-3 flex items-center gap-2 rounded-lg border border-border bg-card p-2 max-sm:items-stretch max-sm:flex-col">
             <code className="min-w-0 flex-1 break-all px-2 py-1 text-sm text-foreground">{createdKey.key}</code>
             <Button htmlType="button" type="outlined" className="shrink-0" onClick={() => void copyCreatedKey()}><Icon name={copied ? "check" : "copy"} size={15} />{copied ? "Copied" : "Copy key"}</Button>
           </div>
-        </section>}
+        </CardGroupItem>}
 
-        <form className="mb-5 rounded-xl border border-border bg-card p-5" onSubmit={createKey}>
+        <CardGroupItem className="mb-5 p-5"><form onSubmit={createKey}>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <h2 className="m-0 text-base font-semibold text-foreground">Generate a key</h2>
@@ -133,9 +134,9 @@ export default function ApiKeysPage() {
               <Button htmlType="submit" type="solid" disabled={creating}>{creating ? "Generating…" : <><Icon name="plus" size={16} /> Generate API key</>}</Button>
             </div>
           </div>
-        </form>
+        </form></CardGroupItem>
 
-        <section className="rounded-xl border border-border bg-card p-5" aria-labelledby="existing-api-keys-title">
+        <CardGroupItem className="p-5" aria-labelledby="existing-api-keys-title">
           <div className="flex items-center justify-between gap-3">
             <h2 id="existing-api-keys-title" className="m-0 text-base font-semibold text-foreground">Existing keys</h2>
             <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">{keys.length}</span>
@@ -153,7 +154,7 @@ export default function ApiKeysPage() {
               </li>;
             })}
           </ul> : <p className="mb-0 mt-4 rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">No API keys yet. Generate one to start using the Responses API.</p>}
-        </section>
+        </CardGroupItem>
       </div>
     </section>
   );
