@@ -8,8 +8,8 @@ type ProviderResponse = { output: string; usage: TokenUsage } | { error: string;
 /** Converts Responses API input items into the shared model runner message format. */
 function toModelMessages(input: ResponsePromptItem[]) {
   return input.map(({ role, text }) => ({
-    role: role === "assistant" ? "assistant" as const : role === "system" ? "system" as const : "user" as const,
-    content: text,
+    role: role === "assistant" ? "assistant" as const : "user" as const,
+    content: role === "system" || role === "developer" ? `${role} instructions:\n${text}` : text,
   }));
 }
 
