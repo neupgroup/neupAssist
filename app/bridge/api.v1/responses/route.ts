@@ -6,10 +6,25 @@ import { requestResponsesModel, streamResponsesModel } from "@/services/models/r
 import { defaultModel as defaultGoogleModel } from "@/services/models/google.default";
 import { defaultModel as defaultNvidiaModel } from "@/services/models/nvidia.default";
 import { calculateModelUsageCost, resolveModelDefinition } from "@/services/models/catalog";
+import { logger } from "@neup/logica/logger";
 
 export const runtime = "nodejs";
 
 type ResponseInputItem = { type: "text"; role: string; text: string };
+
+/** Writes safe timing diagnostics for each Responses API processing stage. */
+async function logResponseTiming(stage: string, startedAt: number, details: Record<string, unknown> = {}) {
+  try {
+    await logger.type("responses-api-timing").data({
+      route: "POST /bridge/api.v1/responses",
+      stage,
+      durationMs: Date.now() - startedAt,
+      ...details,
+    }).log();
+  } catch {
+    // Timing diagnostics must not interrupt a response request.
+  }
+}
 
 /** Builds the shared error response envelope used by this API endpoint. */
 function errorResponse(code: string, description: string, status: number, headers?: HeadersInit) {
@@ -62,9 +77,24 @@ async function getAutomaticCredentials(failover: boolean): Promise<AutomaticCred
 /** Sends a non-streaming request to candidates until one returns a response. */
 async function requestWithFailover(credentials: AutomaticCredential[], input: ResponseInputItem[]) {
   let lastFailure: { error: string; status: number } | null = null;
-  for (const credential of credentials) {
+  for (const [index, credential] of credentials.entries()) {
     const modelDefinition = resolveModelDefinition(credential.provider, credential.model);
+    const providerStartedAt = Date.now();
+    await logResponseTiming("provider_request_started", providerStartedAt, {
+      provider: modelDefinition.provider,
+      model: modelDefinition.modelName,
+      attempt: index + 1,
+      candidateCount: credentials.length,
+    });
     const result = await requestResponsesModel({ ...credential, input });
+    await logResponseTiming("provider_request_finished", providerStartedAt, {
+      provider: modelDefinition.provider,
+      model: modelDefinition.modelName,
+      attempt: index + 1,
+      outcome: "error" in result ? "failure" : "success",
+      status: "error" in result ? result.status : 200,
+      ...( "error" in result ? { error: result.error.slice(0, 300) } : {}),
+    });
     if (!("error" in result)) return { result, modelDefinition } as const;
     lastFailure = result;
   }
@@ -108,6 +138,8 @@ export async function HEAD() {
 
 /** Runs caller input after the model layer's default system prompt. */
 export async function POST(request: Request) {
+  const requestStartedAt = Date.now();
+  await logResponseTiming("request_received", requestStartedAt);
   const rawToken = request.headers.get("x-token");
   if (rawToken === null) return errorResponse("missing_x_token", "Missing x-token header. Send your API token in the x-token header.", 401);
   const token = rawToken.trim();
@@ -118,6 +150,7 @@ export async function POST(request: Request) {
 
   let account;
   let callerKeyId: string | null = null;
+  const authenticationStartedAt = Date.now();
   try {
     const apiKey = await prisma.callerKey.findFirst({
       where: { key: token, expired_on: { gt: new Date() } },
@@ -125,7 +158,12 @@ export async function POST(request: Request) {
     });
     account = apiKey?.account ?? await ensureAccount(token);
     callerKeyId = apiKey?.id ?? null;
+    await logResponseTiming("token_validated", authenticationStartedAt, {
+      authenticationType: apiKey ? "caller_key" : "account_token",
+      valid: Boolean(account),
+    });
   } catch (error) {
+    await logResponseTiming("token_validation_failed", authenticationStartedAt, { valid: false });
     await logApplicationError(error, "POST /bridge/api.v1/responses authentication");
     return errorResponse("token_validation_failed", "The API token could not be validated.", 401);
   }
@@ -146,7 +184,13 @@ export async function POST(request: Request) {
   if (!input) return errorResponse("invalid_input", "Order input as system items, instruction-level items, then user items.", 400);
 
   try {
+    const credentialLookupStartedAt = Date.now();
     const credentials = await getAutomaticCredentials(payload.failover === true);
+    await logResponseTiming("credentials_loaded", credentialLookupStartedAt, {
+      candidateCount: credentials.length,
+      failover: payload.failover === true,
+      stream: payload.stream,
+    });
     if (!credentials.length) return errorResponse("no_ai_provider_configured", "No AI provider is configured.", 409);
     const primaryModelDefinition = resolveModelDefinition(credentials[0].provider, credentials[0].model);
 
@@ -176,6 +220,13 @@ export async function POST(request: Request) {
           try {
             for (const credential of credentials) {
               const modelDefinition = resolveModelDefinition(credential.provider, credential.model);
+              const providerStartedAt = Date.now();
+              await logResponseTiming("provider_stream_started", providerStartedAt, {
+                provider: modelDefinition.provider,
+                model: modelDefinition.modelName,
+                attempt: credentials.indexOf(credential) + 1,
+                candidateCount: credentials.length,
+              });
               const streamResult = await streamResponsesModel({
                 provider: modelDefinition.provider,
                 model: modelDefinition.modelName,
@@ -185,6 +236,13 @@ export async function POST(request: Request) {
                   emittedText = true;
                   emit({ success: true, data: { id: responseId, output: [{ type: "text", value: text }] } });
                 },
+              });
+              await logResponseTiming("provider_stream_finished", providerStartedAt, {
+                provider: modelDefinition.provider,
+                model: modelDefinition.modelName,
+                attempt: credentials.indexOf(credential) + 1,
+                outcome: streamResult && "error" in streamResult ? "failure" : "success",
+                ...(streamResult && "error" in streamResult ? { status: streamResult.status, error: streamResult.error.slice(0, 300) } : {}),
               });
               if (streamResult && "error" in streamResult) {
                 lastFailure = streamResult;
@@ -209,9 +267,13 @@ export async function POST(request: Request) {
     }
 
     const attempt = await requestWithFailover(credentials, input);
-    if ("error" in attempt.result) return errorResponse("provider_request_failed", attempt.result.error, attempt.result.status);
+    if ("error" in attempt.result) {
+      await logResponseTiming("request_finished", requestStartedAt, { outcome: "provider_failure", status: attempt.result.status });
+      return errorResponse("provider_request_failed", attempt.result.error, attempt.result.status);
+    }
     await saveCallerUsage(attempt.result.usage, attempt.modelDefinition?.fileName ?? primaryModelDefinition.fileName);
 
+    await logResponseTiming("request_finished", requestStartedAt, { outcome: "success", status: 200 });
     return NextResponse.json({
       success: true,
       data: {
@@ -222,6 +284,7 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
+    await logResponseTiming("request_finished", requestStartedAt, { outcome: "internal_failure", status: 503 });
     await logApplicationError(error, "POST /bridge/api.v1/responses");
     return errorResponse("provider_unavailable", "The configured AI provider could not complete the request.", 503);
   }
