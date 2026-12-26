@@ -13,7 +13,7 @@
     "predev": "npm run setup -- --mode predev",
 
     "dev": "next dev --experimental-https --hostname dev.neupgroup.com --port 27747",
-    "build": "prisma generate && next build",
+    "build": "next build",
     "start": "next start --port 27747",
 
     "lint": "eslint .",
