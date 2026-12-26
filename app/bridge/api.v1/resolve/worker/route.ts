@@ -55,8 +55,20 @@ export async function POST(request: Request) {
           task.payload === null ? "" : `Task context: ${JSON.stringify(task.payload)}`,
           "Perform the scheduled check now using available connected applications and context tools. Report what you checked, what you found, and whether more work should be scheduled. If another check is needed, clearly suggest the delay and task instructions so the owner can schedule it.",
         ].filter(Boolean).join("\n\n");
+        const history = await prisma.message.findMany({ where: { chat_id: task.chat_id }, orderBy: [{ sent_on: "asc" }, { id: "asc" }], select: { type: true, content: true } });
+        await prisma.message.create({ data: { chat_id: task.chat_id, type: "notification", content: `Scheduled check-in: ${task.title}` } });
         const result = await sendChat([{ role: "user", content: message }], task.chat_id, undefined, null, undefined, false, "free", [], { title: liveObjective.title, purpose: liveObjective.purpose, instructions: liveObjective.instructions });
         if ("error" in result) throw new Error(result.error);
+        const assistantMessage = await prisma.message.findFirst({ where: { chat_id: task.chat_id, type: "intelligenceReply" }, orderBy: [{ sent_on: "desc" }, { id: "desc" }], select: { id: true } });
+        const blockPattern = /<nia\.objective>([\s\S]*?)<\/nia\.objective>/gi;
+        for (const match of result.reply.matchAll(blockPattern)) {
+          const lines = match[1].trim().split(/\r?\n/);
+          const title = (lines.shift() ?? "").replace(/^#+\s*/, "").trim();
+          const description = lines.join("\n").trim();
+          if (!title || !description) continue;
+          const existing = await prisma.resolveGoal.findFirst({ where: { account_id: task.account_id, objective_id: task.objective_id, title: { equals: title, mode: "insensitive" }, status: "active" }, select: { id: true } });
+          if (!existing) await prisma.resolveGoal.create({ data: { objective_id: task.objective_id, account_id: task.account_id, chat_id: task.chat_id, title, description, source_message_id: assistantMessage?.id } });
+        }
         await prisma.resolveTask.update({ where: { id: task.id }, data: { status: "completed", completed_at: new Date(), result: { reply: result.reply } as never, last_error: null } });
         return { id: task.id, status: "completed", reply: result.reply };
       } catch (error) {

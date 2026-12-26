@@ -14,6 +14,15 @@ type BlockType = "base" | "mine" | "team" | "savedProperty" | "activityConfirmat
 type ChatBlock = { type: BlockType; content: string; blockName?: string };
 type ToolFormatHint = { format: string };
 
+/** Renders one Resolve objective as a distinct readable chat card. */
+function NiaObjective({ content }: { content: string }) {
+  const trimmed = content.trim();
+  const separator = trimmed.indexOf("\n");
+  const title = (separator < 0 ? trimmed : trimmed.slice(0, separator)).replace(/^#+\s*/, "").trim();
+  const description = separator < 0 ? "" : trimmed.slice(separator + 1).trim();
+  return <section data-nia-objective className="my-3 rounded-xl border border-primary/20 bg-primary/5 p-4 text-foreground"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-primary">Objective</p><h3 className="m-0 text-base font-semibold">{title || "Untitled objective"}</h3>{description && <div className="mt-2 text-sm leading-6 text-muted-foreground">{renderMarkdownText(description, "nia-objective")}</div>}</section>;
+}
+
 /** Renders explicit Nia link tags and markdown links as safe actionable anchors. */
 function renderTextWithLinks(text: string): ReactNode[] {
   const pattern = /<nia\.link\.(tel|email)>([\s\S]*?)<\/nia\.link\.\1>|\[([^\]]+)\]\(((?:https?:\/\/|tel:|mailto:)[^)\s]+)\)|(https?:\/\/[^\s<>]+)/gi;
@@ -89,7 +98,7 @@ function renderMarkdownHtml(text: string, keyPrefix: string): ReactNode[] {
 
 /** Renders Nia's explicit content tags as semantic chat elements. */
 function renderNiaTags(text: string, keyPrefix: string): ReactNode[] {
-  const pattern = /<nia\.(h1|h2|h3|code|image|imageUpload|fileUpload|filesUpload|table|list)>([\s\S]*?)<\/nia\.\1>/gi;
+  const pattern = /<nia\.(h1|h2|h3|code|image|imageUpload|fileUpload|filesUpload|table|list|objective)>([\s\S]*?)<\/nia\.\1>/gi;
   const nodes: ReactNode[] = [];
   let cursor = 0;
   let index = 0;
@@ -116,6 +125,8 @@ function renderNiaTags(text: string, keyPrefix: string): ReactNode[] {
       nodes.push(<ul key={key} className="mb-0 list-disc pl-[22px]">{items.map((item, itemIndex) => <li key={itemIndex}>{renderTextWithLinks(item)}</li>)}</ul>);
     } else if (tag === "table") {
       nodes.push(renderNiaTable(content, key));
+    } else if (tag === "objective") {
+      nodes.push(<NiaObjective key={key} content={content} />);
     }
     cursor = start + match[0].length;
   }

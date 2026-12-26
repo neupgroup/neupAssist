@@ -2,6 +2,7 @@
 
 import type { ComponentType, ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { HeaderAddSidebarFullScreenV1 } from "@neup/components/layout/header.addSidebar.fullScreen.v1";
 import type { SidebarLink, SidebarLinkGroup } from "@neup/components/layout/headerSidebar.v1";
@@ -39,6 +40,7 @@ export function ClientLayout({ children, profile }: {
   children: ReactNode;
   profile: { name: string; image: string | null; username: string | null } | null;
 }) {
+  const pathname = usePathname();
   const [chats, setChats] = useState<SavedChat[]>([]);
 
   useEffect(() => {
@@ -85,12 +87,13 @@ export function ClientLayout({ children, profile }: {
       {createSidebarLinks(chats).map((group, groupIndex) => (
         <div key={groupIndex} className="space-y-1">
           {group.label && <p className="px-3 pt-3 text-xs font-semibold uppercase text-muted-foreground">{group.label}</p>}
-          {group.links.map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} className="flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted">
+          {group.links.map(({ href, label, icon: Icon }) => {
+            const active = pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+            return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${active ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"}`}>
               {Icon && <Icon className="h-4 w-4 shrink-0" />}
               <span className="min-w-0 truncate">{label}</span>
-            </Link>
-          ))}
+            </Link>;
+          })}
         </div>
       ))}
     </nav>
