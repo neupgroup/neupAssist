@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { logApplicationError } from "@/app/server-logger";
 import { ensureAccount } from "@neup/shared/account/self";
-import { chatModes, createChat, deleteAllAccountChats, deleteChat, getChat, listChats, type ChatMode } from "@/services/chat";
+import { chatModes, createChat, deleteAllAccountChats, deleteChat, getChat, listChats, updateChatDetails, type ChatMode } from "@/services/chat";
 import { getBridgeEndpointAccountToken } from "@/services/request/auth";
 import { prisma } from "@neup/core/database/prisma";
 
@@ -84,4 +84,21 @@ export async function DELETE(request: Request) {
     const deleted = await deleteChat(chatId);
     return deleted ? NextResponse.json({ id: chatId }) : NextResponse.json({ error: "Saved chat was not found." }, { status: 404 });
   } catch (error) { await logApplicationError(error, "DELETE /api/chats"); return NextResponse.json({ error: "Could not delete saved chat." }, { status: 503 }); }
+}
+
+/** Renames or pins a saved chat owned by the signed-in account. */
+export async function PATCH(request: Request) {
+  try {
+    const account = await ensureAccount(await getBridgeEndpointAccountToken(request));
+    if (!account) return NextResponse.json({ error: "Authentication is required." }, { status: 401 });
+    const input = await request.json().catch(() => null) as { id?: unknown; title?: unknown } | null;
+    if (!input || !isChatUuid(input.id)) return NextResponse.json({ error: "Chat ID must be a UUID." }, { status: 400 });
+    if (input.title !== undefined && (typeof input.title !== "string" || !input.title.trim())) return NextResponse.json({ error: "Title must be a non-empty string." }, { status: 400 });
+    if (typeof input.title !== "string") return NextResponse.json({ error: "Title is required." }, { status: 400 });
+    const updated = await updateChatDetails(input.id, account.id, input.title);
+    return updated ? NextResponse.json({ success: true }) : NextResponse.json({ error: "Saved chat was not found." }, { status: 404 });
+  } catch (error) {
+    await logApplicationError(error, "PATCH /api/chats");
+    return NextResponse.json({ error: "Could not update saved chat." }, { status: 503 });
+  }
 }

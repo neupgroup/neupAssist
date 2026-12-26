@@ -6,7 +6,7 @@ import { Button } from "@neup/components/ui/button";
 import { resolveClientService } from "@/services/client";
 import { renderChatContent } from "@/components/chat/render";
 
-type ResolveConversationState = { id: string; title: string; purpose: string; instructions: string; status: string; chatId: string; messages: Array<{ role: "user" | "assistant"; text: string }> };
+type ResolveConversationState = { id: string; title: string; purpose: string; instructions: string; status: string; messages: Array<{ role: "user" | "assistant"; text: string }> };
 
 /** Shows the Resolve chat skeleton while conversation history loads. */
 function ResolveSkeleton() {
@@ -37,7 +37,7 @@ function ResolveConversation({ state }: { state: ResolveConversationState }) {
     setBusy(true);
     setError("");
     try {
-      const response = await resolveClientService.send({ objectiveId: state.id, chatId: state.chatId, content });
+      const response = await resolveClientService.send({ objectiveId: state.id, content });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not continue Resolve.");
       if (typeof result.reply === "string" && result.reply) setMessages((current) => [...current, { role: "assistant", text: result.reply }]);

@@ -30,9 +30,9 @@ export async function POST(request: Request) {
     if (scheduledFor.getTime() <= Date.now()) return NextResponse.json({ error: "Scheduled work must be in the future." }, { status: 400 });
     const maxAttempts = input.maxAttempts === undefined ? 5 : input.maxAttempts;
     if (typeof maxAttempts !== "number" || !Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 20) return NextResponse.json({ error: "maxAttempts must be from 1 to 20." }, { status: 400 });
-    const objective = await prisma.resolveObjective.findFirst({ where: { id: input.objectiveId, account_id: account.id, status: { in: ["active", "paused"] } }, select: { id: true, chat_id: true } });
+    const objective = await prisma.resolveObjective.findFirst({ where: { id: input.objectiveId, account_id: account.id, status: { in: ["active", "paused"] } }, select: { id: true } });
     if (!objective) return NextResponse.json({ error: "Resolve objective was not found." }, { status: 404 });
-    const task = await prisma.resolveTask.create({ data: { objective_id: objective.id, account_id: account.id, chat_id: objective.chat_id, title: input.title.trim().slice(0, 200), instructions: input.instructions.trim(), scheduled_for: scheduledFor, max_attempts: maxAttempts, ...(input.payload === undefined ? {} : { payload: input.payload as never }) }, select: { id: true, objective_id: true, title: true, instructions: true, status: true, scheduled_for: true, attempts: true, max_attempts: true, created_at: true } });
+    const task = await prisma.resolveTask.create({ data: { objective_id: objective.id, account_id: account.id, title: input.title.trim().slice(0, 200), instructions: input.instructions.trim(), scheduled_for: scheduledFor, max_attempts: maxAttempts, ...(input.payload === undefined ? {} : { payload: input.payload as never }) }, select: { id: true, objective_id: true, title: true, instructions: true, status: true, scheduled_for: true, attempts: true, max_attempts: true, created_at: true } });
     return NextResponse.json({ task }, { status: 201 });
   } catch (error) {
     await logApplicationError(error, "POST /api/resolve/tasks");

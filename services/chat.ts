@@ -25,6 +25,12 @@ export async function listChats(accountId: string | undefined, limit = 10, offse
   return { chats, pagination: { limit, offset, total, hasMore: offset + chats.length < total } };
 }
 
+/** Updates an owned chat title or pinned state. */
+export async function updateChatDetails(chatId: string, accountId: string, title: string) {
+  const result = await prisma.chat.updateMany({ where: { id: chatId, account_id: accountId }, data: { title: title.trim().slice(0, 120) } });
+  return result.count > 0;
+}
+
 /** Creates an empty chat and returns its public identity. */
 export async function createChat(accountId: string | undefined, title = "New chat", mode: ChatMode = "free", applicationIds: string[] = []) {
   await logServiceRun("chat.create");
@@ -247,7 +253,7 @@ async function logCallerEvent({ accountId, applicationId, log }: { accountId?: s
 }
 
 /** Sends a chat through saved providers, falling back across up to five providers. */
-export async function sendChat(messages: ChatMessage[], requestedChatId?: string, onProgress?: ChatProgressHandler, authAccountToken?: string | null, onChatSaved?: (chatId: string) => void, retryPending = false, requestedMode: ChatMode = "free", requestedApplicationIds: string[] = [], resolveObjective?: { title: string; purpose: string; instructions: string }) {
+export async function sendChat(messages: ChatMessage[], requestedChatId?: string, onProgress?: ChatProgressHandler, authAccountToken?: string | null, onChatSaved?: (chatId: string) => void, retryPending = false, requestedMode: ChatMode = "free", requestedApplicationIds: string[] = [], resolveObjective?: { title: string; purpose: string; instructions: string }, resolveAccountId?: string) {
   await logServiceRun("chat.send", { messageCount: messages.length, requestedChatId: requestedChatId ?? null, retryPending });
   let requestMessages = messages;
   let latestUserMessage = [...messages].reverse().find((message) => message.role === "user");
@@ -280,13 +286,14 @@ export async function sendChat(messages: ChatMessage[], requestedChatId?: string
     const allowed = await prisma.integration.findMany({ where: { account_id: account?.id, status: "active", application_id: { in: selectedApplicationIds } }, select: { application_id: true }, distinct: ["application_id"] });
     if (allowed.length !== selectedApplicationIds.length) return { error: "One or more selected applications are not connected to this account.", status: 400 } as const;
   }
-  const savedChat = retryPending ? null : await persistUserMessage(latestUserMessage.content, requestedChatId, account?.id, requestedMode, selectedApplicationIds);
-  const chatId = savedChat?.id ?? requestedChatId!;
-  onChatSaved?.(chatId);
+  if (!retryPending && resolveAccountId) await prisma.resolveMessage.create({ data: { account_id: resolveAccountId, direction: "sent", message: latestUserMessage.content } });
+  const savedChat = retryPending || resolveAccountId ? null : await persistUserMessage(latestUserMessage.content, requestedChatId, account?.id, requestedMode, selectedApplicationIds);
+  const chatId = resolveAccountId ? undefined : savedChat?.id ?? requestedChatId!;
+  if (chatId) onChatSaved?.(chatId);
   const credentials = await prisma.intelligenceKey.findMany({ orderBy: { addedOn: "desc" }, select: { provider: true, model: true, key: true } });
   const fallbackCredentials = getFallbackCredentials(credentials);
   if (fallbackCredentials.length === 0) return { error: "Add an AI provider key in Manage keys to enable chat.", status: 409, setupRequired: true } as const;
-  const storedChat = await prisma.chat.findUnique({ where: { id: chatId }, select: { mode: true, applications: { select: { application_id: true } } } });
+  const storedChat = chatId ? await prisma.chat.findUnique({ where: { id: chatId }, select: { mode: true, applications: { select: { application_id: true } } } }) : null;
   const mode = storedChat?.mode ?? requestedMode;
   const closedMode = mode === "closedInOneApp" || mode === "closedInMultiApp";
   const mentionedApplicationIds = getMentionedApplicationIds(latestUserMessage.content);
@@ -433,6 +440,8 @@ export async function sendChat(messages: ChatMessage[], requestedChatId?: string
       break;
     }
   }
-  const savedReply = await persistAssistantMessage(chatId, text);
+  const savedReply = resolveAccountId
+    ? Boolean(text.trim() && await prisma.resolveMessage.create({ data: { account_id: resolveAccountId, direction: "received", message: text } }))
+    : await persistAssistantMessage(chatId!, text);
   return { reply: savedReply ? text : "", provider, model, chatId, requests: requestInstructions, toolFormats } as const;
 }

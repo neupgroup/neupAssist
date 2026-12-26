@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     }
     const limit = input.limit === undefined ? 10 : input.limit;
     if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 50) return NextResponse.json({ error: "limit must be from 1 to 50." }, { status: 400 });
-    const tasks = await prisma.$queryRaw<Array<{ id: string; objective_id: string; account_id: string; chat_id: string; title: string; instructions: string; payload: unknown; attempts: number; max_attempts: number; scheduled_for: Date; objective_title: string; purpose: string; objective_instructions: string }>>`
+    const tasks = await prisma.$queryRaw<Array<{ id: string; objective_id: string; account_id: string; title: string; instructions: string; payload: unknown; attempts: number; max_attempts: number; scheduled_for: Date; objective_title: string; purpose: string; objective_instructions: string }>>`
       WITH due AS (
         SELECT id FROM resolve_tasks
         WHERE status = 'scheduled' AND scheduled_for <= CURRENT_TIMESTAMP
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
       SET status = 'running', started_at = CURRENT_TIMESTAMP, attempts = task.attempts + 1, updated_at = CURRENT_TIMESTAMP
       FROM due, resolve_objectives AS objective
       WHERE task.id = due.id AND objective.id = task.objective_id
-      RETURNING task.id, task.objective_id, task.account_id, task.chat_id, task.title, task.instructions, task.payload, task.attempts, task.max_attempts, task.scheduled_for,
+      RETURNING task.id, task.objective_id, task.account_id, task.title, task.instructions, task.payload, task.attempts, task.max_attempts, task.scheduled_for,
         objective.title AS objective_title, objective.purpose, objective.instructions AS objective_instructions
     `;
     const results = await Promise.all(tasks.map(async (task) => {
@@ -55,11 +55,9 @@ export async function POST(request: Request) {
           task.payload === null ? "" : `Task context: ${JSON.stringify(task.payload)}`,
           "Perform the scheduled check now using available connected applications and context tools. Report what you checked, what you found, and whether more work should be scheduled. If another check is needed, clearly suggest the delay and task instructions so the owner can schedule it.",
         ].filter(Boolean).join("\n\n");
-        const history = await prisma.message.findMany({ where: { chat_id: task.chat_id }, orderBy: [{ sent_on: "asc" }, { id: "asc" }], select: { type: true, content: true } });
-        await prisma.message.create({ data: { chat_id: task.chat_id, type: "notification", content: `Scheduled check-in: ${task.title}` } });
-        const result = await sendChat([{ role: "user", content: message }], task.chat_id, undefined, null, undefined, false, "free", [], { title: liveObjective.title, purpose: liveObjective.purpose, instructions: liveObjective.instructions });
+        const history = await prisma.resolveMessage.findMany({ where: { account_id: task.account_id }, orderBy: [{ sent_on: "asc" }, { id: "asc" }], select: { direction: true, message: true } });
+        const result = await sendChat([...history.map(({ direction, message: content }) => ({ role: direction === "sent" ? "user" as const : "assistant" as const, content })), { role: "user", content: `Scheduled check-in: ${task.title}\n\n${message}` }], undefined, undefined, null, undefined, false, "free", [], { title: liveObjective.title, purpose: liveObjective.purpose, instructions: liveObjective.instructions }, task.account_id);
         if ("error" in result) throw new Error(result.error);
-        const assistantMessage = await prisma.message.findFirst({ where: { chat_id: task.chat_id, type: "intelligenceReply" }, orderBy: [{ sent_on: "desc" }, { id: "desc" }], select: { id: true } });
         const blockPattern = /<nia\.objective>([\s\S]*?)<\/nia\.objective>/gi;
         for (const match of result.reply.matchAll(blockPattern)) {
           const lines = match[1].trim().split(/\r?\n/);
@@ -67,7 +65,7 @@ export async function POST(request: Request) {
           const description = lines.join("\n").trim();
           if (!title || !description) continue;
           const existing = await prisma.resolveGoal.findFirst({ where: { account_id: task.account_id, objective_id: task.objective_id, title: { equals: title, mode: "insensitive" }, status: "active" }, select: { id: true } });
-          if (!existing) await prisma.resolveGoal.create({ data: { objective_id: task.objective_id, account_id: task.account_id, chat_id: task.chat_id, title, description, source_message_id: assistantMessage?.id } });
+          if (!existing) await prisma.resolveGoal.create({ data: { objective_id: task.objective_id, account_id: task.account_id, title, description } });
         }
         await prisma.resolveTask.update({ where: { id: task.id }, data: { status: "completed", completed_at: new Date(), result: { reply: result.reply } as never, last_error: null } });
         return { id: task.id, status: "completed", reply: result.reply };
