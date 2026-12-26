@@ -247,7 +247,7 @@ async function logCallerEvent({ accountId, applicationId, log }: { accountId?: s
 }
 
 /** Sends a chat through saved providers, falling back across up to five providers. */
-export async function sendChat(messages: ChatMessage[], requestedChatId?: string, onProgress?: ChatProgressHandler, authAccountToken?: string | null, onChatSaved?: (chatId: string) => void, retryPending = false, requestedMode: ChatMode = "free", requestedApplicationIds: string[] = []) {
+export async function sendChat(messages: ChatMessage[], requestedChatId?: string, onProgress?: ChatProgressHandler, authAccountToken?: string | null, onChatSaved?: (chatId: string) => void, retryPending = false, requestedMode: ChatMode = "free", requestedApplicationIds: string[] = [], resolveObjective?: { title: string; purpose: string; instructions: string }) {
   await logServiceRun("chat.send", { messageCount: messages.length, requestedChatId: requestedChatId ?? null, retryPending });
   let requestMessages = messages;
   let latestUserMessage = [...messages].reverse().find((message) => message.role === "user");
@@ -346,6 +346,7 @@ export async function sendChat(messages: ChatMessage[], requestedChatId?: string
     ...message,
     content: message.role === "user" ? renderAppMentionsForModel(message.content, allConnectedApplications) : message.content,
   }));
+  if (resolveObjective) requestMessages.unshift({ role: "assistant", content: `You are operating in persistent Resolve mode. Keep working toward the objective across this saved conversation. Use available connected applications, tools, and web/context capabilities when useful. Track what is done, what remains, and ask the user only for information or decisions needed to proceed. Do not claim completion until the objective is actually complete.\n\nObjective: ${resolveObjective.title}\nPurpose: ${resolveObjective.purpose}\nInstructions: ${resolveObjective.instructions}` });
   if (hasExplicitAppMentions) {
     const selectedAppNames = connectedApplications.map((application) => application.app);
     requestMessages.push({

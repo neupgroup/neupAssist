@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { HeaderAddSidebarFullScreenV1 } from "@neup/components/layout/header.addSidebar.fullScreen.v1";
 import type { SidebarLink, SidebarLinkGroup } from "@neup/components/layout/headerSidebar.v1";
 import { chatClientService } from "../services/client";
-import { Code2, MessageCircle, PenLine, Settings2 } from "lucide-react";
+import { Code2, MessageCircle, PenLine, Settings2, Target } from "lucide-react";
 
 type SavedChat = { id: string; title: string; lastUpdated: string };
 type SidebarIcon = ComponentType<{ className?: string }>;
@@ -15,6 +15,7 @@ type SidebarIcon = ComponentType<{ className?: string }>;
 function createSidebarLinks(chats: SavedChat[]): SidebarLinkGroup[] {
   const links: Array<SidebarLink & { icon: SidebarIcon }> = [
     { href: "/chat", label: "New chat", icon: PenLine },
+    { href: "/resolve", label: "Resolve", icon: Target },
     { href: "/applications", label: "Applications", icon: Code2 },
     { href: "/settings", label: "Manage", icon: Settings2 },
   ];

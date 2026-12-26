@@ -16,6 +16,13 @@ export const chatClientService = {
   send: (messages: Array<{ role: "user" | "assistant"; content: string }>, chatId?: string, retryPending = false, mode?: string, applicationIds?: string[]) => serviceRequest("/bridge/api.v1/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages, chatId, retryPending, mode, applicationIds }) }),
 };
 
+export const resolveClientService = {
+  start: (input: { title: string; purpose: string; instructions: string }) => serviceRequest("/bridge/api.v1/resolve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }),
+  get: () => serviceRequest("/bridge/api.v1/resolve"),
+  update: (input: { objectiveId: string; title?: string; purpose?: string; instructions?: string; status?: string }) => serviceRequest("/bridge/api.v1/resolve", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }),
+  send: (input: { objectiveId: string; chatId: string; content: string }) => serviceRequest("/bridge/api.v1/resolve", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }),
+};
+
 export const keyClientService = {
   list: () => serviceRequest("/bridge/api.v1/manage/keys"),
   create: (data: unknown) => serviceRequest("/bridge/api.v1/manage/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
