@@ -9,6 +9,7 @@ import { contextTools, executeContextTool, formatToolResult, type ToolDefinition
 import { callMcpTool, discoverMcpTools, getApplicationMcpEndpoints, type McpToolDefinition } from "@/services/mcp/client";
 import { ensureAccount } from "@neup/shared/account/self";
 import { logApplicationError } from "@/app/server-logger";
+import { generateChatTitle } from "@/services/chat-title";
 
 const directNiaBlockGuideline = 'If application data contains a complete <nia block="name">...</nia> element, preserve the element and its contents verbatim. Do not summarize, rewrite, or convert its contents to Markdown unless the user explicitly asks for that conversion.';
 export const chatModes = ["free", "freeWithoutApp", "closedInOneApp", "closedInMultiApp"] as const;
@@ -168,8 +169,7 @@ export type ChatProgressEvent = { type: "personalizing" } | { type: "connecting"
 type ChatProgressHandler = (event: ChatProgressEvent) => void;
 
 /** Persists the new user message before any provider or application request starts. */
-async function persistUserMessage(content: string, requestedChatId: string | undefined, accountId: string | undefined, mode: ChatMode, applicationIds: string[]) {
-  const title = content.replace(/@@\{\{\{[^{}]+\}\}\}/g, "@app").trim().slice(0, 120) || "New chat";
+async function persistUserMessage(content: string, requestedChatId: string | undefined, accountId: string | undefined, mode: ChatMode, applicationIds: string[], title: string) {
   return prisma.$transaction(async (transaction) => {
     const chat = requestedChatId === undefined
       ? await transaction.chat.create({ data: { title, status: "toserve", account_id: accountId ?? null, mode, applications: { create: applicationIds.map((application_id) => ({ application_id })) } } })
@@ -287,7 +287,8 @@ export async function sendChat(messages: ChatMessage[], requestedChatId?: string
     if (allowed.length !== selectedApplicationIds.length) return { error: "One or more selected applications are not connected to this account.", status: 400 } as const;
   }
   if (!retryPending && resolveAccountId) await prisma.resolveMessage.create({ data: { account_id: resolveAccountId, direction: "sent", message: latestUserMessage.content } });
-  const savedChat = retryPending || resolveAccountId ? null : await persistUserMessage(latestUserMessage.content, requestedChatId, account?.id, requestedMode, selectedApplicationIds);
+  const generatedTitle = !retryPending && requestedChatId === undefined && !resolveAccountId ? await generateChatTitle(latestUserMessage.content) : "New chat";
+  const savedChat = retryPending || resolveAccountId ? null : await persistUserMessage(latestUserMessage.content, requestedChatId, account?.id, requestedMode, selectedApplicationIds, generatedTitle);
   const chatId = resolveAccountId ? undefined : savedChat?.id ?? requestedChatId!;
   if (chatId) onChatSaved?.(chatId);
   const credentials = await prisma.intelligenceKey.findMany({ orderBy: { addedOn: "desc" }, select: { provider: true, model: true, key: true } });
@@ -308,7 +309,6 @@ export async function sendChat(messages: ChatMessage[], requestedChatId?: string
     : hasExplicitAppMentions
     ? allConnectedApplications.filter((application) => selectedIds.includes(application.id))
     : allConnectedApplications;
-  for (const application of connectedApplications) onProgress?.({ type: "connecting", app: application.app, logo: application.logo });
   try {
     const discovered = await Promise.all(connectedApplications.flatMap((application) => application.endpoints.map(async (endpoint) => {
       try {

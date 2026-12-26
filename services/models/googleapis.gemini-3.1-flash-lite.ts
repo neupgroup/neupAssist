@@ -2,6 +2,7 @@ import type { ChatTurn } from "../request/chat";
 import { buildSystemPrompt } from "../request/prompts";
 import { logger } from "@neup/logica/logger";
 import { logAIRequest, redactLogSecrets } from "../../app/server-logger";
+import { contextTools, includeToolDiscovery, type ToolCall, type ToolDefinition } from "@/services/tools";
 
 export const modelId = "gemini-3.1-flash-lite";
 export const inputCostPerToken = 0.000025;
@@ -28,7 +29,8 @@ export function supportsModel(model: string) {
   return model.toLowerCase() === modelId;
 }
 
-export function buildRequest(messages: ChatTurn[], systemInstruction = buildSystemPrompt({ includeTextContext: false })) {
+export function buildRequest(messages: ChatTurn[], systemInstruction = buildSystemPrompt({ includeTextContext: false }), tools: ToolDefinition[] = contextTools) {
+  const functionDeclarations = includeToolDiscovery(tools).map(({ name, description, parameters }) => ({ name, description, parameters }));
   return {
     url: requestFormat.endpoint,
     headers: { "Content-Type": "application/json" },
@@ -38,6 +40,8 @@ export function buildRequest(messages: ChatTurn[], systemInstruction = buildSyst
         role: role === "assistant" ? "model" : "user",
         parts: [{ text: content }],
       })),
+      tools: [{ functionDeclarations }],
+      toolConfig: { functionCallingConfig: { mode: "AUTO" } },
     },
   };
 }
@@ -54,9 +58,28 @@ export function readResponse(result: unknown): string | undefined {
   return text || undefined;
 }
 
-export async function requestGeminiFlashLite({ apiKey, messages }: { apiKey: string; messages: ChatTurn[] }): Promise<{ output: string } | { error: string; status: number }> {
+/** Reads Gemini function calls from the first candidate response. */
+export function readToolCalls(result: unknown): ToolCall[] {
+  if (!result || typeof result !== "object") return [];
+  const candidates = (result as { candidates?: unknown }).candidates;
+  if (!Array.isArray(candidates) || !candidates[0] || typeof candidates[0] !== "object") return [];
+  const content = (candidates[0] as { content?: unknown }).content;
+  if (!content || typeof content !== "object") return [];
+  const parts = (content as { parts?: unknown }).parts;
+  if (!Array.isArray(parts)) return [];
+  return parts.flatMap((part, index) => {
+    if (!part || typeof part !== "object") return [];
+    const call = (part as { functionCall?: unknown }).functionCall;
+    if (!call || typeof call !== "object") return [];
+    const functionCall = call as { name?: unknown; args?: unknown };
+    if (typeof functionCall.name !== "string") return [];
+    return [{ id: `gemini-${index}`, name: functionCall.name, arguments: functionCall.args && typeof functionCall.args === "object" && !Array.isArray(functionCall.args) ? functionCall.args as Record<string, unknown> : {} }];
+  });
+}
+
+export async function requestGeminiFlashLite({ apiKey, messages, tools = contextTools }: { apiKey: string; messages: ChatTurn[]; tools?: ToolDefinition[] }): Promise<{ output: string; toolCalls?: ToolCall[] } | { error: string; status: number }> {
   try {
-    const request = buildRequest(messages);
+    const request = buildRequest(messages, undefined, tools);
     const headers = new Headers(request.headers);
     headers.set("x-goog-api-key", apiKey);
     const body = JSON.stringify(request.body);
@@ -76,8 +99,9 @@ export async function requestGeminiFlashLite({ apiKey, messages }: { apiKey: str
       const detail = typeof payload?.error?.message === "string" ? payload.error.message : typeof payload?.message === "string" ? payload.message : responseBody.slice(0, 500) || "The provider request failed.";
       return { error: detail, status: response.status >= 400 && response.status < 500 ? 502 : 503 };
     }
-    const output = readResponse(result);
-    return typeof output === "string" && output.trim() ? { output: output.trim() } : { error: "The provider returned an empty response.", status: 502 };
+    const output = readResponse(result) ?? "";
+    const toolCalls = readToolCalls(result);
+    return toolCalls.length ? { output: output.trim(), toolCalls } : output.trim() ? { output: output.trim() } : { error: "The provider returned an empty response.", status: 502 };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "The Google model request could not be completed.", status: 502 };
   }

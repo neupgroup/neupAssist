@@ -58,7 +58,7 @@ export async function requestModel({ provider: rawProvider, model, apiKey, messa
   const provider = modelDefinition.provider;
   const modelName = modelDefinition.modelName;
   try { await logger.type("service-run").data({ service: "models.request", provider, model: model ?? modelName, modelName, messageCount: messages.length }).log(); } catch { /* Logging must not interrupt provider request handling. */ }
-  if (provider === "google" && modelDefinition.fileName === "googleapis.gemini-3.1-flash-lite") return requestGeminiFlashLite({ apiKey, messages });
+  if (provider === "google" && modelDefinition.fileName === "googleapis.gemini-3.1-flash-lite") return requestGeminiFlashLite({ apiKey, messages, tools });
   if (provider === "google") return requestGoogle({ model: modelName, apiKey, messages, requestFormat, tools });
   if (provider === "nvidia") return requestNvidia({ model: modelName, apiKey, messages, tools });
   const chatHistory = compileChat(messages);

@@ -24,15 +24,15 @@ export const app_discoverToolsDefinition: ToolDefinition = {
   name: "app_discoverTools",
   description: "Discover the tools available to the application. Call this when the user asks for information the application's current tools do not provide. The available tools are declared in this request; choose a suitable one if present.",
   parameters: { type: "object", properties: {}, required: [] },
-  format: "A JSON array of available tools, each with a name, description, format, and guidelines.",
-  guidelines: "Use a discovered tool only if it is also available in the current tool declarations.",
+  format: "A JSON array of callable tools, each with its exact name, description, input parameters, output format, and guidelines.",
+  guidelines: "Use the exact tool name and input parameters from this list. The callable tools are also declared in the current request.",
 };
 
 /** Lists registered tools without calling any of them. */
 export function app_discoverTools(tools: ToolDefinition[]) {
   return tools
     .filter((tool) => tool.name !== app_discoverToolsDefinition.name)
-    .map(({ name, description, format, guidelines }) => ({ name, description, format, guidelines }));
+    .map(({ name, description, parameters, format, guidelines }) => ({ name, description, parameters, format, guidelines }));
 }
 
 /** Lists every callable tool available to the model. */
